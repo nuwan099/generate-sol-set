@@ -1,0 +1,316 @@
+{
+  "info": {
+    "name": "solutionset-gen API",
+    "description": "Test collection for the solutionset-gen HTTP server.\n\nStart the server from the project root:\n  go run ./cmd/solutionset-gen-server\n\nThe server defaults to port 8080 and reads tables.md from the working directory.\nChange the `baseUrl` collection variable if you use a different port.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Generate Solution Set",
+      "item": [
+        {
+          "name": "Happy path — CUST-001 / 25.2.0",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/solutionset?customer_id=CUST-001&version=25.2.0",
+              "host": ["{{baseUrl}}"],
+              "path": ["solutionset"],
+              "query": [
+                { "key": "customer_id", "value": "CUST-001" },
+                { "key": "version",     "value": "25.2.0"  }
+              ]
+            },
+            "description": "Valid customer with entitlements at the requested version.\nExpects 200 OK with a YAML body and a Content-Disposition attachment header."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Content-Type is application/yaml', () => {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/yaml');",
+                  "});",
+                  "pm.test('Content-Disposition names the YAML file', () => {",
+                  "    const cd = pm.response.headers.get('Content-Disposition');",
+                  "    pm.expect(cd).to.include('attachment');",
+                  "    pm.expect(cd).to.include('solutionset-25.2.0.yaml');",
+                  "});",
+                  "pm.test('Body starts with solutionSetId', () => {",
+                  "    pm.expect(pm.response.text()).to.match(/^solutionSetId:/);",
+                  "});",
+                  "pm.test('Body contains coreComponents section', () => {",
+                  "    pm.expect(pm.response.text()).to.include('coreComponents:');",
+                  "});",
+                  "pm.test('Body contains customComponents section', () => {",
+                  "    pm.expect(pm.response.text()).to.include('customComponents:');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "No entitlements at version — CUST-001 / 25.1.0",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/solutionset?customer_id=CUST-001&version=25.1.0",
+              "host": ["{{baseUrl}}"],
+              "path": ["solutionset"],
+              "query": [
+                { "key": "customer_id", "value": "CUST-001" },
+                { "key": "version",     "value": "25.1.0"  }
+              ]
+            },
+            "description": "Customer exists but has no entitlements at this version.\nExpects 200 OK with YAML where every coreComponents value is false."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Content-Type is application/yaml', () => {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/yaml');",
+                  "});",
+                  "pm.test('No coreComponent is true', () => {",
+                  "    const body = pm.response.text();",
+                  "    pm.expect(body).to.not.include(': true');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Second customer — CUST-002 / 25.2.0",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/solutionset?customer_id=CUST-002&version=25.2.0",
+              "host": ["{{baseUrl}}"],
+              "path": ["solutionset"],
+              "query": [
+                { "key": "customer_id", "value": "CUST-002" },
+                { "key": "version",     "value": "25.2.0"  }
+              ]
+            },
+            "description": "Second known customer — verifies a different customer's component set is returned correctly."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Content-Type is application/yaml', () => {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/yaml');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Error cases",
+      "item": [
+        {
+          "name": "Unknown customer (404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/solutionset?customer_id=CUST-999&version=25.2.0",
+              "host": ["{{baseUrl}}"],
+              "path": ["solutionset"],
+              "query": [
+                { "key": "customer_id", "value": "CUST-999" },
+                { "key": "version",     "value": "25.2.0"  }
+              ]
+            },
+            "description": "Customer does not exist in tables.md. Expects 404 Not Found."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Body mentions the customer ID', () => {",
+                  "    pm.expect(pm.response.text()).to.include('CUST-999');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Unknown release (404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/solutionset?customer_id=CUST-001&version=99.0.0",
+              "host": ["{{baseUrl}}"],
+              "path": ["solutionset"],
+              "query": [
+                { "key": "customer_id", "value": "CUST-001" },
+                { "key": "version",     "value": "99.0.0"  }
+              ]
+            },
+            "description": "Release version does not exist in component_per_version. Expects 404 Not Found."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Body mentions the version', () => {",
+                  "    pm.expect(pm.response.text()).to.include('99.0.0');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Missing customer_id (400)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/solutionset?version=25.2.0",
+              "host": ["{{baseUrl}}"],
+              "path": ["solutionset"],
+              "query": [
+                { "key": "version", "value": "25.2.0" }
+              ]
+            },
+            "description": "customer_id query parameter is absent. Expects 400 Bad Request."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Missing version (400)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/solutionset?customer_id=CUST-001",
+              "host": ["{{baseUrl}}"],
+              "path": ["solutionset"],
+              "query": [
+                { "key": "customer_id", "value": "CUST-001" }
+              ]
+            },
+            "description": "version query parameter is absent. Expects 400 Bad Request."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Both params missing (400)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/solutionset",
+              "host": ["{{baseUrl}}"],
+              "path": ["solutionset"]
+            },
+            "description": "No query parameters at all. Expects 400 Bad Request."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Wrong HTTP method — POST (405)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"customer_id\": \"CUST-001\", \"version\": \"25.2.0\"}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/solutionset",
+              "host": ["{{baseUrl}}"],
+              "path": ["solutionset"]
+            },
+            "description": "POST is not supported; only GET is accepted. Expects 405 Method Not Allowed."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 405', () => pm.response.to.have.status(405));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
